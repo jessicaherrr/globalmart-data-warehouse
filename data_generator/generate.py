@@ -505,14 +505,20 @@ def generate_stock_levels(rng: np.random.Generator, products: pd.DataFrame, orde
     avg_daily = np.maximum(sold.sum(axis=0) / active_days, 0.05)
     profile = rng.choice(["normal", "understocked", "overstocked"], size=len(products), p=[0.85, 0.08, 0.07])
     lead_time = rng.integers(5, 22, size=len(products))
-    reorder_point = np.ceil(avg_daily * lead_time * np.where(profile == "understocked", 0.4, 1.3)).astype(int)
-    order_qty = np.ceil(avg_daily * np.where(profile == "overstocked", 270, 45)).astype(int)
+    safety_factor = np.where(profile == "understocked", 0.4, 1.5)
+    cover_days = np.where(profile == "overstocked", 270, 45)
 
-    on_hand = reorder_point + order_qty
+    on_hand = np.ceil(avg_daily * (lead_time * safety_factor + cover_days)).astype(int)
     on_order = np.zeros(len(products), dtype=int)
     arrival_day = np.full(len(products), -1)
     rows = []
     for t, d in enumerate(days):
+        # The inventory system recalculates reorder settings daily from the last 28 days of
+        # sales, so it follows growth and seasonal peaks instead of a fixed average.
+        recent = np.maximum(sold[max(0, t - 28):t].mean(axis=0), 0.05) if t >= 7 else avg_daily
+        reorder_point = np.ceil(recent * lead_time * safety_factor).astype(int)
+        order_qty = np.ceil(recent * cover_days).astype(int)
+
         arriving = arrival_day == t
         on_hand = on_hand + np.where(arriving, on_order, 0)
         on_order = np.where(arriving, 0, on_order)
