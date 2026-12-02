@@ -1,0 +1,6 @@
+project_id = "your-gcp-project-id"
+location   = "US"
+
+# Optional budget alert. Find the ID with `gcloud billing accounts list`.
+# billing_account_id = "XXXXXX-XXXXXX-XXXXXX"
+# monthly_budget_usd = 5
