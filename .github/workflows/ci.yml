@@ -1,0 +1,72 @@
+# Everything here runs without GCP credentials: CI checks that the code is well formed and the
+# generator still produces every messy case, not that BigQuery accepts it. That is verified by
+# running `make build` against a real project.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python-and-dbt:
+    runs-on: ubuntu-latest
+    env:
+      # dbt parse renders the profile and project, so these must exist. They are placeholders;
+      # parse never connects to BigQuery.
+      GCP_PROJECT_ID: ci-placeholder
+      DBT_PII_HASH_SALT: ci-only-salt
+      DBT_PROFILES_DIR: ${{ github.workspace }}/dbt
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Compile Python
+        run: python -m py_compile data_generator/*.py ml/*.py dashboard/*.py
+
+      - name: Generate data and check every planned data problem is present
+        run: |
+          python data_generator/generate.py --out data/raw
+          python data_generator/check_output.py --data-dir data/raw
+
+      - name: Lint SQL
+        run: sqlfluff lint dbt/models dbt/tests dbt/analyses ml
+
+      - name: dbt parse
+        run: |
+          cp dbt/profiles.example.yml dbt/profiles.yml
+          dbt parse --project-dir dbt --no-use-colors
+
+  terraform:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: infra
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: "1.17.2"
+
+      - name: terraform fmt
+        run: terraform fmt -check -recursive
+
+      - name: terraform validate
+        run: |
+          terraform init -backend=false -input=false
+          terraform validate
