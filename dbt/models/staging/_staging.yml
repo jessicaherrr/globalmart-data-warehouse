@@ -1,0 +1,154 @@
+models:
+  - name: stg_orders_db__orders
+    description: >
+      Current state of each order: the latest row per order_id from the change-log extract,
+      typed, with the ship country mapped to ISO alpha-2 ("UK" becomes "GB").
+    columns:
+      - name: order_id
+        description: Order number from the orders database.
+      - name: customer_id
+        description: CRM customer id.
+      - name: ordered_at
+        description: When the order was placed (UTC).
+      - name: order_date
+        description: Date part of ordered_at.
+      - name: order_status
+        description: Latest status. placed, shipped, delivered, cancelled or returned.
+      - name: channel
+        description: Where the order came from. web, app or marketplace.
+      - name: ship_country_code
+        description: ISO alpha-2 country the order ships to.
+      - name: currency_code
+        description: Currency the customer paid in.
+      - name: updated_at
+        description: When the latest status change happened in the source.
+      - name: extracted_at
+        description: When the extract picked up the latest row. Days after ordered_at for late marketplace orders.
+      - name: loaded_at
+        description: When load_raw.py loaded the row into BigQuery.
+
+  - name: stg_orders_db__order_items
+    description: One row per order line, deduplicated, with amounts in the order's currency.
+    columns:
+      - name: order_item_id
+        description: Line id, order_id plus line number.
+      - name: order_id
+        description: Parent order.
+      - name: line_number
+        description: Position of the line on the order.
+      - name: product_sku
+        description: Product on this line.
+      - name: quantity
+        description: Units ordered.
+      - name: unit_price_local
+        description: Price per unit in the order currency.
+      - name: discount_amount_local
+        description: Discount for the whole line in the order currency. 0 when the source left it empty.
+      - name: extracted_at
+        description: When the extract picked up the line.
+      - name: loaded_at
+        description: When load_raw.py loaded the row.
+
+  - name: stg_crm__customers
+    description: >
+      Current CRM record per customer with PII removed or hashed. Email is trimmed and
+      lower-cased, validated, then salted-hashed; invalid emails get a null hash rather than a
+      hash of garbage. Phone is reduced to digits and hashed. Names and street address are not
+      carried over. This view is the input of the customers snapshot.
+    columns:
+      - name: customer_id
+        description: CRM customer id.
+      - name: email_hash
+        description: Salted SHA-256 of the cleaned email. Null when the email is missing or malformed.
+      - name: email_domain
+        description: Domain part of a valid email, for example gmail.com. Kept because it is useful and not identifying on its own.
+      - name: is_email_valid
+        description: True when the cleaned email matches a basic name@domain.tld pattern.
+      - name: phone_hash
+        description: Salted SHA-256 of the phone digits. Null when fewer than 7 digits.
+      - name: city
+        description: City as entered in the CRM.
+      - name: country_code
+        description: ISO alpha-2 country, mapped from the free-text CRM value.
+      - name: is_marketing_opt_in
+        description: Customer agreed to marketing email.
+      - name: created_at
+        description: When the customer signed up.
+      - name: updated_at
+        description: Last change to the CRM record. The snapshot uses this to detect new versions.
+      - name: loaded_at
+        description: When load_raw.py loaded the row.
+
+  - name: stg_inventory__products
+    description: Product catalog with prices as numeric and the warehouse country mapped from ISO alpha-3.
+    columns:
+      - name: product_sku
+        description: Product id used by the inventory system and on order lines.
+      - name: product_name
+        description: Display name.
+      - name: category
+        description: Top-level category, used for reporting and the forecast.
+      - name: subcategory
+        description: Second-level category.
+      - name: list_price_usd
+        description: Current list price in USD.
+      - name: unit_cost_usd
+        description: Current purchase cost in USD.
+      - name: warehouse_country_code
+        description: ISO alpha-2 country of the warehouse that stocks the product.
+      - name: launched_on
+        description: First day the product was sellable.
+      - name: loaded_at
+        description: When load_raw.py loaded the row.
+
+  - name: stg_inventory__stock_levels
+    description: End-of-day stock per product per day, typed.
+    columns:
+      - name: snapshot_date
+        description: Day the stock count refers to (end of day).
+      - name: product_sku
+        description: Product.
+      - name: quantity_on_hand
+        description: Units in the warehouse at end of day.
+      - name: quantity_on_order
+        description: Units on open purchase orders, not yet received.
+      - name: reorder_point
+        description: When on-hand falls to this level the inventory system raises a purchase order.
+      - name: loaded_at
+        description: When load_raw.py loaded the row.
+
+  - name: stg_web__events
+    description: >
+      Clickstream events deduplicated on event_id, with the nested context flattened, UTM
+      parameters parsed out of the URL and geo-IP country mapped to ISO alpha-2.
+    columns:
+      - name: event_id
+        description: Unique id set by the tracker.
+      - name: anonymous_id
+        description: Browser cookie id. Sessions are built per anonymous_id.
+      - name: customer_id
+        description: Set when the visitor was logged in.
+      - name: event_type
+        description: page_view, product_view, add_to_cart, checkout_start or purchase.
+      - name: event_at
+        description: Event time (UTC).
+      - name: event_date
+        description: Date part of event_at.
+      - name: page_url
+        description: Full URL including query string.
+      - name: page_path
+        description: URL path without host or query string.
+      - name: utm_source
+        description: Campaign source from the landing URL, if tagged.
+      - name: utm_medium
+        description: Campaign medium from the landing URL, if tagged.
+      - name: product_sku
+        description: Product for product_view and add_to_cart events.
+      - name: order_id
+        description: Order created, on purchase events only.
+      - name: device_type
+        description: mobile, desktop or tablet.
+      - name: country_code
+        description: ISO alpha-2 country from geo-IP.
+      - name: loaded_at
+        description: When load_raw.py loaded the row.

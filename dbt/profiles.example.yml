@@ -1,0 +1,21 @@
+# `make setup` copies this to dbt/profiles.yml (gitignored). All values come from .env.
+globalmart:
+  target: dev
+  outputs:
+    dev:
+      type: bigquery
+      # Application Default Credentials: either `gcloud auth application-default login`
+      # or GOOGLE_APPLICATION_CREDENTIALS pointing at the pipeline service account key.
+      method: oauth
+      project: "{{ env_var('GCP_PROJECT_ID') }}"
+      # Base dataset name. Custom schemas are appended, so models land in
+      # globalmart_staging, globalmart_marts, ... which are the datasets terraform creates.
+      dataset: globalmart
+      location: "{{ env_var('BQ_LOCATION', 'US') }}"
+      threads: 4
+      priority: interactive
+      job_execution_timeout_seconds: 300
+      job_retries: 1
+      # Hard cap per query: a query that would scan more than 1 GB fails instead of billing.
+      # The largest model here scans well under 100 MB.
+      maximum_bytes_billed: 1000000000

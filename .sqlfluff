@@ -1,0 +1,38 @@
+[sqlfluff]
+dialect = bigquery
+# The jinja templater with dbt builtins renders ref(), source() and is_incremental() without a
+# warehouse connection, which is what lets CI lint without GCP credentials. The dbt templater
+# would need to connect to BigQuery to compile incremental models.
+templater = jinja
+max_line_length = 110
+# ST06 wants plain columns before expressions; I order columns by meaning instead.
+exclude_rules = ST06
+
+[sqlfluff:templater:jinja]
+apply_dbt_builtins = True
+load_macros_from_path = dbt/macros
+
+[sqlfluff:indentation]
+indent_unit = space
+tab_space_size = 4
+
+[sqlfluff:rules:capitalisation.keywords]
+capitalisation_policy = lower
+
+[sqlfluff:rules:capitalisation.identifiers]
+extended_capitalisation_policy = lower
+
+[sqlfluff:rules:capitalisation.functions]
+extended_capitalisation_policy = lower
+
+[sqlfluff:rules:capitalisation.literals]
+capitalisation_policy = lower
+
+[sqlfluff:rules:capitalisation.types]
+extended_capitalisation_policy = lower
+
+[sqlfluff:rules:aliasing.table]
+aliasing = explicit
+
+[sqlfluff:rules:aliasing.column]
+aliasing = explicit

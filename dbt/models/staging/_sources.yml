@@ -1,0 +1,64 @@
+sources:
+  - name: orders_db
+    description: Orders database extract. A change log with one row per status change.
+    schema: "{{ env_var('BQ_RAW_DATASET', 'globalmart_raw') }}"
+    config:
+      loaded_at_field: _loaded_at
+      freshness:
+        warn_after: {count: 24, period: hour}
+        error_after: {count: 48, period: hour}
+    tables:
+      - name: orders
+        identifier: orders_db__orders
+        description: >
+          One row per order status change (placed, shipped, delivered, cancelled, returned).
+          Contains exact duplicate rows from retried extracts, and marketplace orders that
+          arrive up to six days after they were placed. All columns are STRING.
+      - name: order_items
+        identifier: orders_db__order_items
+        description: One row per order line, prices in the order's currency. Contains duplicates from retried extracts.
+
+  - name: crm
+    description: CRM export. The CRM only exports current state, one row per customer.
+    schema: "{{ env_var('BQ_RAW_DATASET', 'globalmart_raw') }}"
+    config:
+      loaded_at_field: _loaded_at
+      freshness:
+        warn_after: {count: 24, period: hour}
+    tables:
+      - name: customers
+        identifier: crm__customers
+        description: >
+          Current customer records with unmasked PII (names, email, phone, address). Country is
+          free text typed by agents ("USA", "United States", "germany "). Some emails are null
+          or malformed.
+
+  - name: inventory
+    description: Inventory management system extract.
+    schema: "{{ env_var('BQ_RAW_DATASET', 'globalmart_raw') }}"
+    config:
+      loaded_at_field: _loaded_at
+      freshness:
+        warn_after: {count: 24, period: hour}
+    tables:
+      - name: products
+        identifier: inventory__products
+        description: Product catalog. Warehouse country uses ISO alpha-3 codes (USA, DEU).
+      - name: stock_levels
+        identifier: inventory__stock_levels
+        description: End-of-day stock per product, one row per product per day since launch.
+
+  - name: web
+    description: Website clickstream from the tracking pipeline.
+    schema: "{{ env_var('BQ_RAW_DATASET', 'globalmart_raw') }}"
+    config:
+      loaded_at_field: _loaded_at
+      freshness:
+        warn_after: {count: 6, period: hour}
+    tables:
+      - name: events
+        identifier: web__events
+        description: >
+          One row per tracked event, delivered at-least-once so some event_ids appear twice.
+          No session id: sessions are derived in dbt. Device and geo-IP country sit in a
+          nested `context` record; country is lower-case ISO alpha-2.

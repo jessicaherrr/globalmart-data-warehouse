@@ -1,0 +1,53 @@
+seeds:
+  - name: currency_rates
+    description: >
+      Monthly average exchange rates, one row per currency per month, expressed as how many USD
+      one unit of the currency buys. Synthetic values close to real 2025 levels. The generator
+      prices orders from this same file, so converting back to USD lands near the USD list price.
+      In production this would be a daily table loaded from an FX API (for example the ECB feed).
+    config:
+      column_types:
+        currency_code: string
+        rate_month: date
+        usd_per_unit: numeric
+    columns:
+      - name: currency_code
+        description: ISO 4217 code.
+      - name: rate_month
+        description: First day of the month the rate applies to.
+      - name: usd_per_unit
+        description: USD per one unit of currency_code. Always 1 for USD.
+
+  - name: countries
+    description: One row per country GlobalMart sells in. Source of dim_geography.
+    config:
+      column_types:
+        country_code: string
+        country_name: string
+        region: string
+        currency_code: string
+    columns:
+      - name: country_code
+        description: ISO 3166-1 alpha-2 code, the single country key used across the warehouse.
+      - name: country_name
+        description: English display name.
+      - name: region
+        description: Reporting region (North America, Europe, Asia Pacific).
+      - name: currency_code
+        description: Currency customers in this country pay in.
+
+  - name: country_aliases
+    description: >
+      Every spelling of a country seen in a source system, mapped to the ISO alpha-2 code.
+      Aliases are stored upper-case and trimmed; staging models normalise the raw value the same
+      way before joining. When a source starts sending a new spelling, the not_null test on the
+      staged country_code fails and the fix is one new row here.
+    config:
+      column_types:
+        alias: string
+        country_code: string
+    columns:
+      - name: alias
+        description: Upper-case, trimmed spelling as it appears in a source.
+      - name: country_code
+        description: ISO 3166-1 alpha-2 code.

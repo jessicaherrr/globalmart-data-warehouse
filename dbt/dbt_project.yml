@@ -1,0 +1,52 @@
+name: globalmart
+version: "1.0.0"
+profile: globalmart
+
+model-paths: ["models"]
+analysis-paths: ["analyses"]
+test-paths: ["tests"]
+seed-paths: ["seeds"]
+macro-paths: ["macros"]
+snapshot-paths: ["snapshots"]
+clean-targets: ["target", "dbt_packages"]
+
+vars:
+  # Used by the hash_pii macro. No default, so a missing salt fails the run.
+  pii_hash_salt: "{{ env_var('DBT_PII_HASH_SALT') }}"
+  # fct_sales reprocesses orders changed in the last N days on every incremental run.
+  # The generator's late orders arrive at most ~6 days late; anything later needs --full-refresh.
+  order_lookback_days: 7
+  # A gap longer than this between two events from the same browser starts a new session.
+  session_timeout_minutes: 30
+  # Inventory risk thresholds, in days of cover at the trailing average sales rate.
+  demand_window_days: 28
+  stockout_cover_days: 7
+  overstock_cover_days: 120
+  date_spine_start: "2022-01-01"
+  date_spine_end: "2027-12-31"
+
+models:
+  globalmart:
+    # Model and column descriptions also show up in the BigQuery console.
+    +persist_docs:
+      relation: true
+      columns: true
+    staging:
+      +schema: staging
+      +materialized: view
+      +labels:
+        layer: staging
+    intermediate:
+      +schema: intermediate
+      +materialized: view
+      +labels:
+        layer: intermediate
+    marts:
+      +schema: marts
+      +materialized: table
+      +labels:
+        layer: marts
+
+seeds:
+  globalmart:
+    +schema: seeds
