@@ -58,12 +58,18 @@ models:
         description: First sellable day.
 
   - name: dim_customer
-    description: One row per customer, current CRM values. No names, emails or phones in clear text.
+    description: >
+      One row per customer version (SCD type 2), built from the snap_customers snapshot. To get
+      the customer as they were at some point in time, join on customer_id and
+      `event_time >= valid_from and event_time < valid_to`. For current values filter on
+      is_current. No names, emails or phones in clear text.
     columns:
       - name: customer_key
-        description: Surrogate key. Primary key.
+        description: Surrogate key of the version (dbt_scd_id). Primary key.
       - name: customer_id
-        description: CRM customer id.
+        description: CRM customer id. Repeats once per version.
+      - name: version_number
+        description: 1 for the oldest captured version, counting up.
       - name: email_hash
         description: Salted SHA-256 of the email, null if the email was missing or invalid.
       - name: email_domain
@@ -75,11 +81,17 @@ models:
       - name: city
         description: City.
       - name: country_code
-        description: Customer's home country (ISO alpha-2).
+        description: Customer's home country during this version (ISO alpha-2).
       - name: is_marketing_opt_in
         description: Agreed to marketing email.
       - name: signed_up_at
         description: Signup time.
+      - name: valid_from
+        description: Start of the version, inclusive. The first version starts at signup.
+      - name: valid_to
+        description: End of the version, exclusive. 9999-12-31 for the current version.
+      - name: is_current
+        description: True for the latest version of each customer.
 
   - name: fct_sales
     description: >
@@ -87,7 +99,9 @@ models:
       by month of order_date and clustered by country_code and product_category, which matches
       how the monthly revenue reports filter. Filter on counts_toward_revenue for revenue
       figures; cancelled and returned lines stay in the table so order counts and return rates
-      can be reported too.
+      can be reported too. Incremental: each run merges orders that changed in the last
+      `order_lookback_days` (7) days before the newest change already loaded. Orders arriving
+      later than that need `dbt build --full-refresh --select fct_sales`.
     columns:
       - name: order_line_id
         description: Primary key.
@@ -100,9 +114,9 @@ models:
       - name: ordered_at
         description: Timestamp the order was placed (UTC).
       - name: customer_key
-        description: Joins to dim_customer.
+        description: Joins to the dim_customer version that was current when the order was placed.
       - name: customer_id
-        description: CRM id, kept so analysts can group by customer without a join.
+        description: CRM id, kept so analysts can group by customer or join to the current version without a range join.
       - name: product_key
         description: Joins to dim_product.
       - name: product_sku
@@ -138,7 +152,9 @@ models:
       - name: net_revenue_usd
         description: Net amount in USD. The revenue figure for reporting.
       - name: order_updated_at
-        description: Last status change of the order in the source.
+        description: Last status change of the order in the source. The incremental watermark.
+      - name: dbt_updated_at
+        description: When dbt last wrote the row. Shows which rows an incremental run touched.
 
   - name: fct_inventory_daily
     description: >

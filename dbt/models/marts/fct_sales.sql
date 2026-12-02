@@ -1,5 +1,9 @@
 {{
     config(
+        materialized='incremental',
+        incremental_strategy='merge',
+        unique_key='order_line_id',
+        on_schema_change='append_new_columns',
         partition_by={'field': 'order_date', 'data_type': 'date', 'granularity': 'month'},
         cluster_by=['country_code', 'product_category'],
     )
@@ -7,6 +11,19 @@
 
 with order_lines as (
     select * from {{ ref('int_order_lines__usd') }}
+    {% if is_incremental() %}
+        -- Reprocess every order that changed within the lookback window before the newest change
+        -- already in the table. That picks up new orders, status changes (shipped, returned) and
+        -- orders that reached the warehouse late, as long as they are less than
+        -- order_lookback_days late. The merge on order_line_id updates rows that already exist.
+        where order_updated_at >= (
+            select
+                timestamp_sub(
+                    max(existing.order_updated_at), interval {{ var('order_lookback_days') }} day
+                )
+            from {{ this }} as existing
+        )
+    {% endif %}
 ),
 
 customers as (
@@ -40,7 +57,12 @@ select
     order_lines.gross_revenue_usd,
     order_lines.discount_usd,
     order_lines.net_revenue_usd,
-    order_lines.order_updated_at
+    order_lines.order_updated_at,
+    current_timestamp() as dbt_updated_at
 from order_lines
+-- The customer version that was current when the order was placed.
 left join customers
-    on order_lines.customer_id = customers.customer_id
+    on
+        order_lines.customer_id = customers.customer_id
+        and order_lines.ordered_at >= customers.valid_from
+        and order_lines.ordered_at < customers.valid_to
