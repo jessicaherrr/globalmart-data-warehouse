@@ -80,7 +80,7 @@ docs: ## generate and serve dbt docs (lineage graph and model descriptions)
 	$(DBT) docs serve $(DBT_ARGS)
 
 lint: ## the same checks CI runs, minus terraform
-	$(BIN)/sqlfluff lint dbt/models dbt/analyses ml
+	$(BIN)/sqlfluff lint dbt/models dbt/tests dbt/analyses ml
 	$(BIN)/python -m py_compile data_generator/*.py ml/*.py dashboard/*.py
 
 parse: ## dbt parse, which needs no warehouse connection
