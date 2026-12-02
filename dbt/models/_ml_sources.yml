@@ -1,0 +1,11 @@
+sources:
+  - name: ml
+    description: >
+      Tables written by ml/forecast_demand.sql with BigQuery ML, outside dbt. Declared here so
+      the forecast analysis can reference them and they appear in the lineage graph.
+    schema: globalmart_ml
+    tables:
+      - name: category_monthly_units
+        description: Training data for the forecast. Units sold per category per month, cancelled orders excluded.
+      - name: category_demand_forecast
+        description: ARIMA_PLUS forecast, one row per category per month for the next 3 months, with a 90% prediction interval.
