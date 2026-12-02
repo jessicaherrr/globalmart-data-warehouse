@@ -4,6 +4,9 @@ models:
     columns:
       - name: date_day
         description: The date. Primary key.
+        data_tests:
+          - unique
+          - not_null
       - name: calendar_year
         description: Year number.
       - name: calendar_quarter
@@ -28,10 +31,17 @@ models:
     columns:
       - name: country_code
         description: ISO 3166-1 alpha-2. Primary key.
+        data_tests:
+          - unique
+          - not_null
       - name: country_name
         description: English display name.
       - name: region
         description: North America, Europe or Asia Pacific.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['North America', 'Europe', 'Asia Pacific']
       - name: currency_code
         description: Local currency.
 
@@ -40,12 +50,20 @@ models:
     columns:
       - name: product_key
         description: Surrogate key, md5 of product_sku. Primary key.
+        data_tests:
+          - unique
+          - not_null
       - name: product_sku
         description: Natural key from the inventory system.
+        data_tests:
+          - unique
+          - not_null
       - name: product_name
         description: Display name.
       - name: category
         description: Top-level category.
+        data_tests:
+          - not_null
       - name: subcategory
         description: Second-level category.
       - name: list_price_usd
@@ -54,6 +72,11 @@ models:
         description: Current purchase cost in USD.
       - name: warehouse_country_code
         description: Country of the stocking warehouse.
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_geography')
+                field: country_code
       - name: launched_on
         description: First sellable day.
 
@@ -63,11 +86,24 @@ models:
       the customer as they were at some point in time, join on customer_id and
       `event_time >= valid_from and event_time < valid_to`. For current values filter on
       is_current. No names, emails or phones in clear text.
+    data_tests:
+      - unique_combination_of_columns:
+          arguments:
+            combination: ['customer_id', 'valid_from']
     columns:
       - name: customer_key
         description: Surrogate key of the version (dbt_scd_id). Primary key.
+        data_tests:
+          - unique
+          - not_null
       - name: customer_id
         description: CRM customer id. Repeats once per version.
+        data_tests:
+          - not_null
+          # Exactly one current version per customer.
+          - unique:
+              config:
+                where: "is_current"
       - name: version_number
         description: 1 for the oldest captured version, counting up.
       - name: email_hash
@@ -82,14 +118,24 @@ models:
         description: City.
       - name: country_code
         description: Customer's home country during this version (ISO alpha-2).
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_geography')
+                field: country_code
       - name: is_marketing_opt_in
         description: Agreed to marketing email.
       - name: signed_up_at
         description: Signup time.
       - name: valid_from
         description: Start of the version, inclusive. The first version starts at signup.
+        data_tests:
+          - not_null
       - name: valid_to
         description: End of the version, exclusive. 9999-12-31 for the current version.
+        data_tests:
+          - not_null
       - name: is_current
         description: True for the latest version of each customer.
 
@@ -105,36 +151,59 @@ models:
     columns:
       - name: order_line_id
         description: Primary key.
+        data_tests:
+          - unique
+          - not_null
       - name: order_id
         description: Order the line belongs to (degenerate dimension).
+        data_tests:
+          - not_null
       - name: line_number
         description: Position on the order.
       - name: order_date
         description: Date the order was placed. Partition column; joins to dim_date.
+        data_tests:
+          - not_null
       - name: ordered_at
         description: Timestamp the order was placed (UTC).
       - name: customer_key
         description: Joins to the dim_customer version that was current when the order was placed.
+        data_tests:
+          - not_null
       - name: customer_id
         description: CRM id, kept so analysts can group by customer or join to the current version without a range join.
       - name: product_key
         description: Joins to dim_product.
+        data_tests:
+          - not_null
       - name: product_sku
         description: Product natural key.
       - name: product_category
         description: Copied from dim_product so the table can be clustered on it.
+        data_tests:
+          - not_null
       - name: country_code
         description: Ship-to country. Joins to dim_geography. Clustering column.
+        data_tests:
+          - not_null
       - name: channel
         description: web, app or marketplace.
       - name: order_status
         description: Current status of the whole order.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['placed', 'shipped', 'delivered', 'cancelled', 'returned']
       - name: counts_toward_revenue
         description: False for cancelled and returned orders.
+        data_tests:
+          - not_null
       - name: currency_code
         description: Currency of the *_local columns.
       - name: quantity
         description: Units.
+        data_tests:
+          - not_negative
       - name: unit_price_local
         description: Price per unit in the order currency.
       - name: gross_amount_local
@@ -143,16 +212,30 @@ models:
         description: Line discount, order currency.
       - name: net_amount_local
         description: Gross minus discount, order currency.
+        data_tests:
+          - not_negative
       - name: fx_rate_to_usd
         description: Monthly average rate used for the conversion.
+        data_tests:
+          - not_null
       - name: gross_revenue_usd
         description: Gross amount in USD.
+        data_tests:
+          - not_null
+          - not_negative
       - name: discount_usd
         description: Discount in USD.
+        data_tests:
+          - not_negative
       - name: net_revenue_usd
         description: Net amount in USD. The revenue figure for reporting.
+        data_tests:
+          - not_null
+          - not_negative
       - name: order_updated_at
         description: Last status change of the order in the source. The incremental watermark.
+        data_tests:
+          - not_null
       - name: dbt_updated_at
         description: When dbt last wrote the row. Shows which rows an incremental run touched.
 
@@ -161,23 +244,35 @@ models:
       One row per product per day: end-of-day stock, units sold that day, trailing average
       demand and a stock_status flag. Partitioned by month of snapshot_date, clustered by
       category and SKU.
+    data_tests:
+      - unique_combination_of_columns:
+          arguments:
+            combination: ['product_sku', 'snapshot_date']
     columns:
       - name: snapshot_date
         description: Day of the stock count. Joins to dim_date.
+        data_tests:
+          - not_null
       - name: product_key
         description: Joins to dim_product.
+        data_tests:
+          - not_null
       - name: product_sku
         description: Product natural key.
       - name: product_category
         description: Copied from dim_product for clustering.
       - name: quantity_on_hand
         description: Units in the warehouse at end of day.
+        data_tests:
+          - not_negative
       - name: quantity_on_order
         description: Units on open purchase orders.
       - name: reorder_point
         description: Reorder threshold configured in the inventory system.
       - name: units_sold
         description: Units ordered that day, excluding cancelled orders.
+        data_tests:
+          - not_negative
       - name: avg_daily_units_sold
         description: Average units sold per day over the last 28 days, including this one.
       - name: days_of_cover
@@ -187,6 +282,10 @@ models:
           out_of_stock when nothing is on hand; stockout_risk when cover is under
           `stockout_cover_days` (7); overstock when cover is over `overstock_cover_days` (120)
           or nothing sold in the window; healthy otherwise.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['out_of_stock', 'stockout_risk', 'overstock', 'healthy']
 
   - name: fct_web_sessions
     description: >
@@ -197,24 +296,35 @@ models:
     columns:
       - name: session_id
         description: Primary key.
+        data_tests:
+          - unique
+          - not_null
       - name: session_date
         description: Date of the first event. Joins to dim_date.
+        data_tests:
+          - not_null
       - name: session_started_at
         description: First event time.
       - name: session_ended_at
         description: Last event time.
       - name: duration_seconds
         description: Seconds between first and last event. 0 for bounces.
+        data_tests:
+          - not_negative
       - name: anonymous_id
         description: Browser cookie id.
       - name: customer_id
         description: Set if the visitor was logged in at any point in the session.
       - name: country_code
         description: Geo-IP country of the landing event. Joins to dim_geography.
+        data_tests:
+          - not_null
       - name: device_type
         description: mobile, desktop or tablet.
       - name: traffic_source
         description: utm_source of the landing URL, or 'direct' when untagged.
+        data_tests:
+          - not_null
       - name: utm_medium
         description: utm_medium of the landing URL.
       - name: landing_page_path
@@ -233,6 +343,8 @@ models:
         description: purchase events.
       - name: has_purchase
         description: The session converted.
+        data_tests:
+          - not_null
       - name: order_id
         description: Order created in the session, if any.
       - name: is_bounce

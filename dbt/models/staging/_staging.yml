@@ -6,22 +6,46 @@ models:
     columns:
       - name: order_id
         description: Order number from the orders database.
+        data_tests:
+          - unique
+          - not_null
       - name: customer_id
         description: CRM customer id.
+        data_tests:
+          - not_null
       - name: ordered_at
         description: When the order was placed (UTC).
+        data_tests:
+          - not_null
       - name: order_date
         description: Date part of ordered_at.
       - name: order_status
         description: Latest status. placed, shipped, delivered, cancelled or returned.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['placed', 'shipped', 'delivered', 'cancelled', 'returned']
       - name: channel
         description: Where the order came from. web, app or marketplace.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['web', 'app', 'marketplace']
       - name: ship_country_code
         description: ISO alpha-2 country the order ships to.
+        data_tests:
+          # Fails when the orders database sends a spelling that country_aliases doesn't know.
+          - not_null
       - name: currency_code
         description: Currency the customer paid in.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['USD', 'EUR', 'GBP', 'JPY']
       - name: updated_at
         description: When the latest status change happened in the source.
+        data_tests:
+          - not_null
       - name: extracted_at
         description: When the extract picked up the latest row. Days after ordered_at for late marketplace orders.
       - name: loaded_at
@@ -32,18 +56,41 @@ models:
     columns:
       - name: order_item_id
         description: Line id, order_id plus line number.
+        data_tests:
+          - unique
+          - not_null
       - name: order_id
         description: Parent order.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_orders_db__orders')
+                field: order_id
       - name: line_number
         description: Position of the line on the order.
       - name: product_sku
         description: Product on this line.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_inventory__products')
+                field: product_sku
       - name: quantity
         description: Units ordered.
+        data_tests:
+          - not_null
+          - not_negative
       - name: unit_price_local
         description: Price per unit in the order currency.
+        data_tests:
+          - not_null
+          - not_negative
       - name: discount_amount_local
         description: Discount for the whole line in the order currency. 0 when the source left it empty.
+        data_tests:
+          - not_negative
       - name: extracted_at
         description: When the extract picked up the line.
       - name: loaded_at
@@ -58,24 +105,35 @@ models:
     columns:
       - name: customer_id
         description: CRM customer id.
+        data_tests:
+          - unique
+          - not_null
       - name: email_hash
         description: Salted SHA-256 of the cleaned email. Null when the email is missing or malformed.
       - name: email_domain
         description: Domain part of a valid email, for example gmail.com. Kept because it is useful and not identifying on its own.
       - name: is_email_valid
         description: True when the cleaned email matches a basic name@domain.tld pattern.
+        data_tests:
+          - not_null
       - name: phone_hash
         description: Salted SHA-256 of the phone digits. Null when fewer than 7 digits.
       - name: city
         description: City as entered in the CRM.
       - name: country_code
         description: ISO alpha-2 country, mapped from the free-text CRM value.
+        data_tests:
+          - not_null
       - name: is_marketing_opt_in
         description: Customer agreed to marketing email.
       - name: created_at
         description: When the customer signed up.
+        data_tests:
+          - not_null
       - name: updated_at
         description: Last change to the CRM record. The snapshot uses this to detect new versions.
+        data_tests:
+          - not_null
       - name: loaded_at
         description: When load_raw.py loaded the row.
 
@@ -84,18 +142,29 @@ models:
     columns:
       - name: product_sku
         description: Product id used by the inventory system and on order lines.
+        data_tests:
+          - unique
+          - not_null
       - name: product_name
         description: Display name.
       - name: category
         description: Top-level category, used for reporting and the forecast.
+        data_tests:
+          - not_null
       - name: subcategory
         description: Second-level category.
       - name: list_price_usd
         description: Current list price in USD.
+        data_tests:
+          - not_negative
       - name: unit_cost_usd
         description: Current purchase cost in USD.
+        data_tests:
+          - not_negative
       - name: warehouse_country_code
         description: ISO alpha-2 country of the warehouse that stocks the product.
+        data_tests:
+          - not_null
       - name: launched_on
         description: First day the product was sellable.
       - name: loaded_at
@@ -103,13 +172,24 @@ models:
 
   - name: stg_inventory__stock_levels
     description: End-of-day stock per product per day, typed.
+    data_tests:
+      - unique_combination_of_columns:
+          arguments:
+            combination: ['product_sku', 'snapshot_date']
     columns:
       - name: snapshot_date
         description: Day the stock count refers to (end of day).
+        data_tests:
+          - not_null
       - name: product_sku
         description: Product.
+        data_tests:
+          - not_null
       - name: quantity_on_hand
         description: Units in the warehouse at end of day.
+        data_tests:
+          - not_null
+          - not_negative
       - name: quantity_on_order
         description: Units on open purchase orders, not yet received.
       - name: reorder_point
@@ -124,14 +204,25 @@ models:
     columns:
       - name: event_id
         description: Unique id set by the tracker.
+        data_tests:
+          - unique
+          - not_null
       - name: anonymous_id
         description: Browser cookie id. Sessions are built per anonymous_id.
+        data_tests:
+          - not_null
       - name: customer_id
         description: Set when the visitor was logged in.
       - name: event_type
         description: page_view, product_view, add_to_cart, checkout_start or purchase.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['page_view', 'product_view', 'add_to_cart', 'checkout_start', 'purchase']
       - name: event_at
         description: Event time (UTC).
+        data_tests:
+          - not_null
       - name: event_date
         description: Date part of event_at.
       - name: page_url
@@ -146,9 +237,21 @@ models:
         description: Product for product_view and add_to_cart events.
       - name: order_id
         description: Order created, on purchase events only.
+        data_tests:
+          # Cross-system check: the website and the orders database agree on web orders.
+          - relationships:
+              arguments:
+                to: ref('stg_orders_db__orders')
+                field: order_id
       - name: device_type
         description: mobile, desktop or tablet.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['mobile', 'desktop', 'tablet']
       - name: country_code
         description: ISO alpha-2 country from geo-IP.
+        data_tests:
+          - not_null
       - name: loaded_at
         description: When load_raw.py loaded the row.
