@@ -10,31 +10,31 @@ flowchart LR
     end
 
     subgraph ingestion["Ingestion"]
-        generator["generate.py: synthetic extracts"]
-        loader["load_raw.py: BigQuery load jobs"]
+        generator["generate.py<br/>synthetic extracts"]
+        loader["load_raw.py<br/>BigQuery load jobs"]
     end
 
     subgraph bigquery["BigQuery"]
-        raw["raw: extracts as STRING"]
-        seeds["seeds: FX rates, country codes"]
-        staging["staging: typed, deduplicated, PII hashed"]
-        snapshots["snapshots: customer SCD2 history"]
-        intermediate["intermediate: USD conversion, sessions"]
-        marts["marts: star schema"]
-        ml["ml: ARIMA_PLUS forecast"]
+        raw["raw<br/>extracts as STRING"]
+        seeds["seeds<br/>FX rates, countries"]
+        staging["staging<br/>typed, deduplicated,<br/>PII hashed"]
+        snapshots["snapshots<br/>customer SCD2"]
+        intermediate["intermediate<br/>USD conversion,<br/>sessions"]
+        marts["marts<br/>star schema"]
+        ml["ml<br/>ARIMA_PLUS forecast"]
     end
 
     subgraph consumption["Consumption"]
         dashboard["Streamlit dashboard"]
         analyses["SQL analyses"]
-        dbt_docs["dbt docs and lineage"]
+        dbt_docs["dbt docs<br/>and lineage"]
     end
 
     subgraph governance["Governance"]
-        terraform["Terraform: datasets, service accounts, IAM"]
+        terraform["Terraform<br/>datasets, accounts,<br/>IAM"]
         tests["dbt tests"]
         ci["GitHub Actions CI"]
-        cost_caps["maximum_bytes_billed, budget alert"]
+        cost_caps["byte caps<br/>budget alert"]
     end
 
     orders_db --> generator

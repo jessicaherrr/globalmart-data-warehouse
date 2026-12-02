@@ -11,19 +11,19 @@ GlobalMart's orders, customers, inventory and web traffic live in four systems t
 ```mermaid
 flowchart LR
     subgraph sources["Sources"]
-        src["Orders DB, CRM, Inventory, Clickstream"]
+        src["Orders DB<br/>CRM<br/>Inventory<br/>Clickstream"]
     end
     subgraph ingestion["Ingestion"]
-        load["Python generator and loader"]
+        load["Python generator<br/>and loader"]
     end
     subgraph bigquery["BigQuery"]
-        raw["raw"] --> staging["staging"] --> marts["marts: star schema"]
+        raw["raw"] --> staging["staging"] --> marts["marts<br/>star schema"]
     end
     subgraph consumption["Consumption"]
-        app["Streamlit dashboard and ARIMA_PLUS forecast"]
+        app["Streamlit dashboard<br/>ARIMA_PLUS forecast"]
     end
     subgraph governance["Governance"]
-        gov["Terraform IAM, dbt tests, CI, byte caps"]
+        gov["Terraform IAM<br/>dbt tests, CI<br/>byte caps"]
     end
     src --> load --> raw
     marts --> app
