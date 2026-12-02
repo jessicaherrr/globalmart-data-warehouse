@@ -1,0 +1,20 @@
+# Exact pins so the generator output and dbt behaviour are reproducible.
+# Faker in particular can change its output between versions for the same seed.
+
+# data generator and loader
+faker==40.63.0
+numpy==2.5.5
+pandas==3.1.2
+pyarrow==26.0.1
+google-cloud-bigquery==3.47.0
+db-dtypes==1.9.0
+python-dotenv==1.2.4
+
+# transformations and linting
+dbt-core==1.12.8
+dbt-bigquery==1.12.4
+sqlfluff==4.5.0
+
+# dashboard
+streamlit==1.68.0
+altair==6.3.0

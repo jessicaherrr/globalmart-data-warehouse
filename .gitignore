@@ -1,0 +1,31 @@
+# python
+.venv/
+__pycache__/
+*.pyc
+
+# generated data (rebuild with `make generate`)
+data/
+
+# secrets and local config
+.env
+*.key.json
+service-account*.json
+dbt/profiles.yml
+infra/terraform.tfvars
+
+# dbt artifacts
+dbt/target/
+dbt/dbt_packages/
+dbt/logs/
+dbt/.user.yml
+
+# terraform
+infra/.terraform/
+*.tfstate
+*.tfstate.*
+crash.log
+
+# os / editor
+.DS_Store
+.vscode/
+.idea/
