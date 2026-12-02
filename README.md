@@ -58,8 +58,10 @@ cp .env.example .env                    # set GCP_PROJECT_ID and DBT_PII_HASH_SA
 gcloud auth application-default login
 make setup generate infra               # virtualenv, data, datasets and IAM
 make history load build                 # CRM history replay, full load, dbt build + tests
-make forecast dashboard
+make forecast backtest dashboard
 ```
+
+On BigQuery all 101 tests pass, a full build bills 1.6 GB, and the forecast backtest scores 16.7% MAPE against 28.7% for a same-month-last-year baseline ([results and caveats](docs/findings.md)).
 
 ## Design decisions and trade-offs
 
@@ -68,7 +70,7 @@ make forecast dashboard
 - **Star schema**, with category copied into facts for clustering ([ADR 003](docs/decisions/003-star-schema.md)).
 - **SCD2 customers** via dbt snapshot, which misses changes between runs: 16 of 88,740 order lines ([ADR 004](docs/decisions/004-scd2-for-customers.md)).
 - **Incremental sales with a 7-day lookback.** Without it, daily runs would drop 1,485 late marketplace orders.
-- **Monthly partitions.** Today they save nothing (BigQuery bills 10 MB minimum per table); measured on BigQuery, they cut a one-month query from 2.57 MB to 0.12 MB, which at 1,000x volume is 2.57 GB to 116 MB.
+- **Monthly partitions.** They cut a one-month query from 2.57 MB to 0.12 MB, but BigQuery bills 10 MB minimum per table, so they only pay off at production volume.
 
 Details: [architecture](docs/architecture.md), [data model](docs/data-model.md), [cost and governance](docs/cost-and-governance.md).
 
@@ -78,4 +80,4 @@ Details: [architecture](docs/architecture.md), [data model](docs/data-model.md),
 - Schedule `dbt build` daily and alert on test failures.
 - Policy tags and dynamic masking on raw PII; KMS-backed encryption instead of the salted hash.
 - CI against a dev dataset with `dbt build --select state:modified+`.
-- Product-level forecasts for reorder suggestions, once the backtest beats the seasonal baseline.
+- Backtest the seasonal forecast once there are 27 months of data, then forecast per product for reorder suggestions.

@@ -92,7 +92,7 @@ make forecast dashboard
 
 `make history` exists because a dbt snapshot only sees the source at the moment it runs. Without the replay, a fresh project would have one version per customer and SCD2 would have nothing to show.
 
-To watch the incremental model work: `make load AS_OF=2026-09-30 build`, then `make load build`. The second build merges about 14k changed order lines instead of rebuilding all 88,740. The result should match a full rebuild row for row, and `assert_fct_sales_reconciles_to_order_lines` checks line count and totals after every build.
+To watch the incremental model work on a fresh project: `make load AS_OF=2026-09-30 build`, then `make load build`. The second build merges about 14k changed order lines instead of rebuilding all 88,740. On BigQuery the result matched a full rebuild row for row ([findings](findings.md#the-incremental-merge)), and `assert_fct_sales_reconciles_to_order_lines` checks line count and totals after every build.
 
 ## Free tier, not sandbox
 
