@@ -16,10 +16,9 @@ vars:
   # fct_sales reprocesses orders changed in the last N days on every incremental run.
   # The generator's late orders arrive at most ~6 days late; anything later needs --full-refresh.
   order_lookback_days: 7
-  # A gap longer than this between two events from the same browser starts a new session.
+  # A gap of this many minutes or more between two events from one browser starts a new session.
   session_timeout_minutes: 30
-  # Inventory risk thresholds, in days of cover at the trailing average sales rate.
-  demand_window_days: 28
+  # Inventory risk thresholds, in days of cover at the 28-day average sales rate.
   stockout_cover_days: 7
   overstock_cover_days: 120
   date_spine_start: "2022-01-01"

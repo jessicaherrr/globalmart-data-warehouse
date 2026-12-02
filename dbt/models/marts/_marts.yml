@@ -1,0 +1,223 @@
+models:
+  - name: dim_date
+    description: One row per calendar day from date_spine_start to date_spine_end. Every fact date joins here.
+    columns:
+      - name: date_day
+        description: The date. Primary key.
+      - name: calendar_year
+        description: Year number.
+      - name: calendar_quarter
+        description: Quarter 1 to 4.
+      - name: month_number
+        description: Month 1 to 12.
+      - name: month_name
+        description: January, February, ...
+      - name: month_start
+        description: First day of the month, for monthly grouping.
+      - name: iso_week_start
+        description: Monday of the ISO week.
+      - name: iso_week_number
+        description: ISO week number.
+      - name: day_name
+        description: Monday, Tuesday, ...
+      - name: is_weekend
+        description: Saturday or Sunday.
+
+  - name: dim_geography
+    description: One row per country GlobalMart sells in, keyed by ISO alpha-2 code.
+    columns:
+      - name: country_code
+        description: ISO 3166-1 alpha-2. Primary key.
+      - name: country_name
+        description: English display name.
+      - name: region
+        description: North America, Europe or Asia Pacific.
+      - name: currency_code
+        description: Local currency.
+
+  - name: dim_product
+    description: One row per product (type 1, current values only).
+    columns:
+      - name: product_key
+        description: Surrogate key, md5 of product_sku. Primary key.
+      - name: product_sku
+        description: Natural key from the inventory system.
+      - name: product_name
+        description: Display name.
+      - name: category
+        description: Top-level category.
+      - name: subcategory
+        description: Second-level category.
+      - name: list_price_usd
+        description: Current list price in USD.
+      - name: unit_cost_usd
+        description: Current purchase cost in USD.
+      - name: warehouse_country_code
+        description: Country of the stocking warehouse.
+      - name: launched_on
+        description: First sellable day.
+
+  - name: dim_customer
+    description: One row per customer, current CRM values. No names, emails or phones in clear text.
+    columns:
+      - name: customer_key
+        description: Surrogate key. Primary key.
+      - name: customer_id
+        description: CRM customer id.
+      - name: email_hash
+        description: Salted SHA-256 of the email, null if the email was missing or invalid.
+      - name: email_domain
+        description: Domain of a valid email.
+      - name: is_email_valid
+        description: Whether the CRM email passed validation.
+      - name: phone_hash
+        description: Salted SHA-256 of the phone digits.
+      - name: city
+        description: City.
+      - name: country_code
+        description: Customer's home country (ISO alpha-2).
+      - name: is_marketing_opt_in
+        description: Agreed to marketing email.
+      - name: signed_up_at
+        description: Signup time.
+
+  - name: fct_sales
+    description: >
+      One row per order line. Amounts are stored in the order currency and in USD. Partitioned
+      by month of order_date and clustered by country_code and product_category, which matches
+      how the monthly revenue reports filter. Filter on counts_toward_revenue for revenue
+      figures; cancelled and returned lines stay in the table so order counts and return rates
+      can be reported too.
+    columns:
+      - name: order_line_id
+        description: Primary key.
+      - name: order_id
+        description: Order the line belongs to (degenerate dimension).
+      - name: line_number
+        description: Position on the order.
+      - name: order_date
+        description: Date the order was placed. Partition column; joins to dim_date.
+      - name: ordered_at
+        description: Timestamp the order was placed (UTC).
+      - name: customer_key
+        description: Joins to dim_customer.
+      - name: customer_id
+        description: CRM id, kept so analysts can group by customer without a join.
+      - name: product_key
+        description: Joins to dim_product.
+      - name: product_sku
+        description: Product natural key.
+      - name: product_category
+        description: Copied from dim_product so the table can be clustered on it.
+      - name: country_code
+        description: Ship-to country. Joins to dim_geography. Clustering column.
+      - name: channel
+        description: web, app or marketplace.
+      - name: order_status
+        description: Current status of the whole order.
+      - name: counts_toward_revenue
+        description: False for cancelled and returned orders.
+      - name: currency_code
+        description: Currency of the *_local columns.
+      - name: quantity
+        description: Units.
+      - name: unit_price_local
+        description: Price per unit in the order currency.
+      - name: gross_amount_local
+        description: quantity times unit price, order currency.
+      - name: discount_amount_local
+        description: Line discount, order currency.
+      - name: net_amount_local
+        description: Gross minus discount, order currency.
+      - name: fx_rate_to_usd
+        description: Monthly average rate used for the conversion.
+      - name: gross_revenue_usd
+        description: Gross amount in USD.
+      - name: discount_usd
+        description: Discount in USD.
+      - name: net_revenue_usd
+        description: Net amount in USD. The revenue figure for reporting.
+      - name: order_updated_at
+        description: Last status change of the order in the source.
+
+  - name: fct_inventory_daily
+    description: >
+      One row per product per day: end-of-day stock, units sold that day, trailing average
+      demand and a stock_status flag. Partitioned by month of snapshot_date, clustered by
+      category and SKU.
+    columns:
+      - name: snapshot_date
+        description: Day of the stock count. Joins to dim_date.
+      - name: product_key
+        description: Joins to dim_product.
+      - name: product_sku
+        description: Product natural key.
+      - name: product_category
+        description: Copied from dim_product for clustering.
+      - name: quantity_on_hand
+        description: Units in the warehouse at end of day.
+      - name: quantity_on_order
+        description: Units on open purchase orders.
+      - name: reorder_point
+        description: Reorder threshold configured in the inventory system.
+      - name: units_sold
+        description: Units ordered that day, excluding cancelled orders.
+      - name: avg_daily_units_sold
+        description: Average units sold per day over the last 28 days, including this one.
+      - name: days_of_cover
+        description: quantity_on_hand divided by avg_daily_units_sold. Null when there were no sales in the window.
+      - name: stock_status
+        description: >
+          out_of_stock when nothing is on hand; stockout_risk when cover is under
+          `stockout_cover_days` (7); overstock when cover is over `overstock_cover_days` (120)
+          or nothing sold in the window; healthy otherwise.
+
+  - name: fct_web_sessions
+    description: >
+      One row per website session (30-minute inactivity rule). Landing-page attributes give
+      the session its country, device and traffic source. has_purchase drives the
+      visit-to-purchase conversion rate. Partitioned by month of session_date, clustered by
+      country_code and traffic_source.
+    columns:
+      - name: session_id
+        description: Primary key.
+      - name: session_date
+        description: Date of the first event. Joins to dim_date.
+      - name: session_started_at
+        description: First event time.
+      - name: session_ended_at
+        description: Last event time.
+      - name: duration_seconds
+        description: Seconds between first and last event. 0 for bounces.
+      - name: anonymous_id
+        description: Browser cookie id.
+      - name: customer_id
+        description: Set if the visitor was logged in at any point in the session.
+      - name: country_code
+        description: Geo-IP country of the landing event. Joins to dim_geography.
+      - name: device_type
+        description: mobile, desktop or tablet.
+      - name: traffic_source
+        description: utm_source of the landing URL, or 'direct' when untagged.
+      - name: utm_medium
+        description: utm_medium of the landing URL.
+      - name: landing_page_path
+        description: Path of the first page.
+      - name: event_count
+        description: Events in the session.
+      - name: page_views
+        description: page_view events.
+      - name: product_views
+        description: product_view events.
+      - name: add_to_cart_events
+        description: add_to_cart events.
+      - name: reached_checkout
+        description: At least one checkout_start event.
+      - name: purchases
+        description: purchase events.
+      - name: has_purchase
+        description: The session converted.
+      - name: order_id
+        description: Order created in the session, if any.
+      - name: is_bounce
+        description: The session had a single event.

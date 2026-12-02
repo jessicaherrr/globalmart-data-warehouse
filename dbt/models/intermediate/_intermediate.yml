@@ -1,0 +1,40 @@
+models:
+  - name: int_order_lines__usd
+    description: >
+      One row per order line with the order's current status, the product category and every
+      amount in both the order currency and USD. The USD conversion uses the monthly average
+      rate for the month of the order. Feeds fct_sales and the inventory demand model.
+    columns:
+      - name: order_line_id
+        description: Same as order_item_id in the source.
+      - name: counts_toward_revenue
+        description: False for cancelled and returned orders. Revenue reports filter on this.
+      - name: fx_rate_to_usd
+        description: usd_per_unit from the currency_rates seed for the order's currency and month.
+      - name: net_amount_local
+        description: Gross amount minus discount, in the order currency.
+      - name: net_revenue_usd
+        description: net_amount_local converted to USD, rounded to cents.
+
+  - name: int_web_events__sessionized
+    description: >
+      Web events with a session assigned. A new session starts after `session_timeout_minutes`
+      (30) or more of inactivity from the same anonymous_id, the same default timeout Google
+      Analytics uses.
+    columns:
+      - name: session_id
+        description: Hash of anonymous_id and the session's first event time.
+      - name: session_started_at
+        description: Time of the session's first event.
+      - name: event_number_in_session
+        description: 1 for the landing event, then in time order.
+
+  - name: int_inventory__daily_units_sold
+    description: Units sold per product per day from all orders that weren't cancelled.
+    columns:
+      - name: product_sku
+        description: Product.
+      - name: order_date
+        description: Day the units were ordered.
+      - name: units_sold
+        description: Sum of quantity.
