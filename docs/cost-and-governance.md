@@ -8,27 +8,27 @@ Nothing, at this volume. The project runs in a billing-enabled project inside Bi
 |---|---|---|
 | Storage, all datasets | about 200 MB (raw ~110 MB, marts ~80 MB, staging is views) | 2% of 10 GiB |
 | Loading raw | load jobs | free, not counted |
-| One full `dbt build` | roughly 1.5 GB, my estimate, mostly the 10 MB minimum on each of ~100 tests | ~700 builds a month |
+| One full `dbt build` | 1.6 GB billed, 436 MB actually read (measured); 1.3 GB of it is the 10 MB minimum on 103 test queries | about 680 builds a month |
 | Dashboard | cached for an hour per filter combination | negligible |
-| Forecast training | 10 MB minimum times the number of ARIMA candidates | a few cents per run, billed at the time-series training rate |
+| `make forecast` / `make backtest` | 42 MB / 31 MB billed (measured) | well under 1 cent per run |
 
-On the last row: `CREATE MODEL` for time series is billed at its own rate (listed at $312.50 per TiB when I checked, but confirm on the pricing page), and the bytes are multiplied by the number of candidate models auto-ARIMA tries. That is why `forecast_demand.sql` first writes a 192-row training table and trains on that instead of on `fct_sales`, and why it keeps `auto_arima_max_order` at 2 (6 candidates per series, 12 if the series needs differencing). `ml/run_sql.py` prints the bytes billed after each run, so the actual number is easy to check.
+On the last row: `CREATE MODEL` for time series is billed at its own rate (listed at $312.50 per TiB when I checked, but confirm on the pricing page), and the bytes are multiplied by the number of candidate models auto-ARIMA tries. That is why `forecast_demand.sql` first writes a 192-row training table and trains on that instead of on `fct_sales`, and why it keeps `auto_arima_max_order` at 2 (6 candidates per series, 12 if the series needs differencing). On the first real run each `CREATE MODEL` read 0.06 MB and was billed the 10 MB minimum, about $0.003 at that rate. `ml/run_sql.py` prints the bytes billed after each run.
 
 ## Partitioning and clustering
 
-All three facts are partitioned by month and clustered on their most common filters. To show the effect, take the most common report query: net revenue for one country in one month. It reads 4 columns of `fct_sales` (`order_date`, `country_code`, `net_revenue_usd`, `counts_toward_revenue`), about 29 bytes per row. These numbers are computed from the generated data using BigQuery's column sizes:
+All three facts are partitioned by month and clustered on their most common filters. To show the effect, take the most common report query: net revenue for Germany in June 2026. It reads 4 columns of `fct_sales` (`order_date`, `country_code`, `net_revenue_usd`, `counts_toward_revenue`). I ran it on BigQuery with the query cache off, against the real table and two temporary copies (one not partitioned, one partitioned but not clustered). All three returned the same revenue:
 
 | `fct_sales` layout | Bytes read, today (88,740 lines) | Billed today | Bytes read at 1,000x volume | Cost per query at 1,000x |
 |---|---|---|---|---|
 | Not partitioned | 2.57 MB | 10 MB | 2.57 GB | $0.0146 |
-| Partitioned by month | 0.21 MB | 10 MB | 211 MB | $0.0012 |
-| Partitioned + clustered by country | ~0.03 MB | 10 MB | ~28 MB | $0.00016 |
+| Partitioned by month | 0.12 MB | 10 MB | 116 MB | $0.00066 |
+| Partitioned + clustered by country | 0.12 MB | 10 MB | ~16 MB, estimated | ~$0.00009 |
 
-(On-demand price of $6.25 per TiB. `select *` on the whole table reads 29 MB today and would read 29 GB at 1,000x.)
+(The 1,000x columns scale the measured bytes, at the on-demand price of $6.25 per TiB. `select *` on the whole table reads 29.2 MB today.)
 
-At today's volume, partitioning saves nothing: BigQuery bills at least 10 MB per table a query touches, and every variant reads less than that. The layout only pays off at production volume. At 1,000x, which is about 90 million order lines over two years, a dashboard running 2,000 of these queries a month reads about 5 TB without partitioning (around $23 after the free tier) and about 56 GB with it (inside the free tier). That difference is the reason to set the layout now, while the table is small enough to rebuild in seconds.
+At today's volume, partitioning saves nothing: BigQuery bills at least 10 MB (10 MiB) per table a query touches, and every variant reads less than that. The layout only pays off at production volume. At 1,000x, which is about 90 million order lines over two years, a dashboard running 2,000 of these queries a month reads about 5.1 TB without partitioning (around $23 after the free tier) and about 232 GB with it (inside the free tier). That difference is the reason to set the layout now, while the table is small enough to rebuild in seconds.
 
-Two caveats. Clustering prunes storage blocks, not rows, so the clustered figure is a best case. And a dry run (`bq query --dry_run`) shows the partition pruning but not the clustering saving: it reports the upper bound, and the actual bytes only appear in the job statistics afterwards.
+Clustering saved nothing in the measurement, and I expected the opposite before I ran it. Clustering skips whole storage blocks, and a month of `fct_sales` is about 120 KB, which BigQuery keeps in a single block, so there is nothing to skip. At 1,000x a month would be about 120 MB over many blocks, and a one-country query could skip most of them. That last row is an estimate: Germany is 14% of June's rows, and I can't measure it at this size. A dry run (`bq query --dry_run`) reports bytes after partition pruning but before clustering, so at scale it shows an upper bound; here the dry run and the real job both read 0.116 MB.
 
 ## Cost guards
 

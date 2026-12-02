@@ -68,7 +68,7 @@ make forecast dashboard
 - **Star schema**, with category copied into facts for clustering ([ADR 003](docs/decisions/003-star-schema.md)).
 - **SCD2 customers** via dbt snapshot, which misses changes between runs: 16 of 88,740 order lines ([ADR 004](docs/decisions/004-scd2-for-customers.md)).
 - **Incremental sales with a 7-day lookback.** Without it, daily runs would drop 1,485 late marketplace orders.
-- **Monthly partitions.** Today they save nothing (BigQuery bills 10 MB minimum per table); at 1,000x volume they cut a typical query from 2.57 GB to 28 MB.
+- **Monthly partitions.** Today they save nothing (BigQuery bills 10 MB minimum per table); measured on BigQuery, they cut a one-month query from 2.57 MB to 0.12 MB, which at 1,000x volume is 2.57 GB to 116 MB.
 
 Details: [architecture](docs/architecture.md), [data model](docs/data-model.md), [cost and governance](docs/cost-and-governance.md).
 
