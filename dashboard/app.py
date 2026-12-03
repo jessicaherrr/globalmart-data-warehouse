@@ -343,7 +343,7 @@ def horizontal_bar_chart(
     label: str,
     axis_title: str,
     axis_format: str,
-    label_format: str,
+    value_label: str,
     color: alt.Color | dict,
     tooltip: list,
     colors: ChartColors,
@@ -368,7 +368,7 @@ def horizontal_bar_chart(
     )
     bars = base.mark_bar(cornerRadiusEnd=4).encode(color=color)
     values = base.mark_text(align="left", dx=6, color=colors.text).encode(
-        text=alt.Text(f"{value}:Q", format=label_format)
+        text=f"{value_label}:N"
     )
     return alt.layer(bars, values).properties(height=36 * max(len(df), 1))
 
@@ -469,8 +469,10 @@ def render_overview(start: date, end: date, countries: list[str], colors: ChartC
     with left:
         st.subheader("Revenue by category")
         categories = revenue_by_category(params)
+        # Formatted in pandas so every bar uses the same unit; d3's "s" format mixes k and M.
+        categories["revenue_label"] = (categories["revenue_usd"] / 1000).map("${:,.0f}k".format)
         st.altair_chart(horizontal_bar_chart(
-            categories, "revenue_usd", "category", "Net revenue (USD)", "$~s", "$.3s",
+            categories, "revenue_usd", "category", "Net revenue (USD)", "$~s", "revenue_label",
             color=alt.value(colors.primary),
             tooltip=["category:N", alt.Tooltip("revenue_usd:Q", title="Revenue", format="$,.0f"),
                      alt.Tooltip("orders:Q", title="Orders", format=",")],
@@ -479,8 +481,9 @@ def render_overview(start: date, end: date, countries: list[str], colors: ChartC
     with right:
         st.subheader("Visit-to-purchase conversion")
         conversion = conversion_by_country(params)
+        conversion["conversion_label"] = conversion["conversion_rate"].map("{:.2%}".format)
         st.altair_chart(horizontal_bar_chart(
-            conversion, "conversion_rate", "country", "Sessions with a purchase", ".0%", ".2%",
+            conversion, "conversion_rate", "country", "Sessions with a purchase", ".0%", "conversion_label",
             color=alt.Color("country:N", scale=country_scale(colors), legend=None),
             tooltip=["country:N", alt.Tooltip("sessions:Q", format=","),
                      alt.Tooltip("converted_sessions:Q", title="With a purchase", format=","),

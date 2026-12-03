@@ -15,6 +15,6 @@ borderColor = "#dde2ea"
 paddingTop = "1rem"
 paddingBottom = "2rem"
 font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap, sans-serif"
-# The same country order and colors as COUNTRY_COLORS in dashboard/app.py, so any chart that
+# The same country order and colors as LIGHT.countries in dashboard/app.py, so any chart that
 # falls back to the theme palette still matches.
 chartCategoricalColors = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2"]
