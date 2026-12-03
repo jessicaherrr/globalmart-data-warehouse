@@ -1,0 +1,20 @@
+[client]
+# Hides the Deploy button and developer menu items; viewers only see what they need.
+toolbarMode = "viewer"
+
+[browser]
+gatherUsageStats = false
+
+[theme]
+base = "light"
+primaryColor = "#0e3d7e"
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#f4f6fa"
+textColor = "#1b2433"
+borderColor = "#dde2ea"
+paddingTop = "1rem"
+paddingBottom = "2rem"
+font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap, sans-serif"
+# The same country order and colors as COUNTRY_COLORS in dashboard/app.py, so any chart that
+# falls back to the theme palette still matches.
+chartCategoricalColors = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2"]
